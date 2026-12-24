@@ -12,6 +12,9 @@ Prerequisites: Rust 1.99 or later.
 cargo install --locked --git https://github.com/exbotanical/theme
 ```
 
+Each [release](https://github.com/exbotanical/theme/releases) also has a static x86_64 Linux
+binary, `theme-<tag>-x86_64-unknown-linux-musl.tar.gz`, with its SHA-256 checksum.
+
 ## Usage
 
 ```text
