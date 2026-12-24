@@ -6,7 +6,7 @@ selected palette into the files that programs read, and hooks run after each ren
 
 ## Install
 
-Prerequisites: Rust 1.99 or later.
+Prerequisites: Rust 1.99 or later. Developing the lab also needs Node.js 26 (`lab/.nvmrc`).
 
 ```bash
 cargo install --locked --git https://github.com/exbotanical/theme
@@ -24,6 +24,7 @@ theme render                     Renders every target with the selected palette
 theme set NAME                   Renders every target with NAME, selects it, and runs the hooks
 theme put NAME KEY VALUE         Sets the string at the dotted KEY in the file of NAME
 theme import SCHEME NAME         Writes the palette NAME from a base16 or base24 scheme
+theme lab [--port N] [--host NAME] Serves the palette lab on 127.0.0.1:N (default 8341)
 ```
 
 Every command reads `theme/config.toml` in `$XDG_CONFIG_HOME` (default `~/.config`), or the
@@ -64,6 +65,10 @@ after_set = [["i3-msg", "restart"]]
 
 [import]
 template = "templates/import.toml.j2"
+
+# An HTML template that the lab renders with the palette being edited, as its preview.
+[lab]
+preview = "templates/lab-preview.html"
 ```
 
 ## Palettes
@@ -121,10 +126,34 @@ and `variant`, which may be none, and the colors `base00` to `base17` as `#rrggb
 scheme's `base10` to `base17` fall back to base16 colors, as the base24 styling guide maps them.
 An existing palette is never replaced.
 
+## Lab
+
+`theme lab` serves a page on 127.0.0.1 that edits the colors of the palettes. Every `#rrggbb` value
+of a palette has a color box and OKLCH lightness, chroma, and hue sliders; values that the
+palette inherits are marked. The preview renders the `[lab]` template with the palette and its
+unsaved values, beside another palette for comparison; without a preview template, the page
+shows swatches. Save writes the changed colors into the palette's own file, as `put` does, and
+Apply runs `set`. Each request reads the configuration and the palettes again.
+
+The lab answers only requests whose `Host` is 127.0.0.1, localhost, or a name given with
+`--host`, and only POST requests from those origins, which keeps other web pages from driving
+it. Behind a proxy that serves it below a path, the proxy sends the path in `X-Forwarded-Prefix`,
+and the page resolves its assets and API calls below it.
+
 ## Development
 
 ```bash
 scripts/check.bash
+```
+
+The script also type-checks the lab's TypeScript in `lab/`, runs its unit tests, and fails when
+`lab/dist/lab.js`, which the binary embeds, differs from a build of `lab/src`. Rebuild the
+bundle with `npm --prefix lab run build`. The browser tests run the debug binary:
+
+```bash
+cargo build
+npx --prefix lab playwright install chromium
+npm --prefix lab run e2e
 ```
 
 The script checks the lock file, formatting, and lints, and runs the tests with

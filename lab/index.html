@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/">
+    <title>Palette lab</title>
+    <link rel="stylesheet" href="lab.css" />
+    <script type="module" src="lab.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>Palette lab</strong>
+      <nav id="tabs" aria-label="Palettes"></nav>
+      <label>compare with <select id="reference"></select></label>
+      <button id="save" type="button" disabled>Save</button>
+      <button id="revert" type="button" disabled>Revert</button>
+      <button id="apply" type="button">Apply</button>
+      <output id="status" aria-live="polite"></output>
+    </header>
+    <main>
+      <section id="editors" aria-label="Colors"></section>
+      <section id="previews" aria-label="Preview"></section>
+    </main>
+  </body>
+</html>

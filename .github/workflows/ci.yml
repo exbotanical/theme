@@ -18,6 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: lab/.nvmrc
+
       # rustup reads the toolchain and its components from rust-toolchain.toml.
       - name: Install the toolchain
         run: rustup show active-toolchain || rustup toolchain install
@@ -29,3 +33,26 @@ jobs:
 
       - name: Check
         run: scripts/check.bash
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: lab/.nvmrc
+
+      - name: Install the toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Install the lab's packages and browser
+        run: |
+          npm --prefix lab ci
+          npx --prefix lab playwright install --with-deps chromium
+
+      - name: Lab e2e
+        run: npm --prefix lab run e2e

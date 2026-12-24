@@ -37,6 +37,15 @@ enum Command {
     },
     /// Writes a new palette from a base16 or base24 scheme through the import template
     Import { scheme: PathBuf, name: String },
+    /// Serves the palette lab, a page that edits, previews, and applies palettes, on 127.0.0.1
+    Lab {
+        /// The port on 127.0.0.1
+        #[arg(long, default_value_t = 8341)]
+        port: u16,
+        /// A host name, besides 127.0.0.1 and localhost, at which a proxy on port 80 serves the lab
+        #[arg(long = "host", value_name = "NAME")]
+        hosts: Vec<String>,
+    },
 }
 
 /// Parses the arguments and runs the command. Errors print to standard error with their causes
@@ -60,15 +69,18 @@ fn execute(cli: Cli) -> Result<(), Error> {
         Command::Show { name } => commands::show::run(&context, name.as_deref(), &mut stdout),
         Command::Render => commands::render::run(&context, &mut io::stderr()),
         Command::Set { name } => commands::set::run(&context, &name),
-        Command::Put { name, key, value } => commands::put::run(&context, &name, &key, &value),
+        Command::Put { name, key, value } => {
+            commands::put::run(&context, &name, &[(key.as_str(), value.as_str())])
+        }
         Command::Import { scheme, name } => {
             commands::import::run(&context, &scheme, &name, &mut stdout)
         }
+        Command::Lab { port, hosts } => commands::lab::run(cli.config.as_deref(), port, &hosts),
     }
 }
 
 /// Joins the error and each of its sources with `: `.
-fn report(error: &Error) -> String {
+pub fn report(error: &Error) -> String {
     let mut message = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {

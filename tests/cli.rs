@@ -400,3 +400,62 @@ fn a_missing_default_configuration_reads_palettes_from_the_default_directory() {
     assert_eq!(fixture.read("state/theme/selected"), "pastel\n");
     assert!(!Path::new(&fixture.path(".cache/theme")).exists());
 }
+
+/// Returns a port that was free a moment ago.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Sends a bare HTTP/1.1 GET and returns the status line and the body.
+fn http_get(port: u16, path: &str) -> std::io::Result<String> {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))?;
+    write!(
+        stream,
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut response = String::new();
+    stream.read_to_string(&mut response)?;
+    Ok(response)
+}
+
+#[test]
+fn lab_serves_the_palettes_until_stopped_and_fails_on_a_taken_port() {
+    let fixture = Fixture::new();
+    let port = free_port();
+    let mut lab = std::process::Command::new(assert_cmd::cargo::cargo_bin("theme"))
+        .env("HOME", fixture.home.path())
+        .env("XDG_CONFIG_HOME", fixture.path("config"))
+        .env("XDG_STATE_HOME", fixture.path("state"))
+        .envs(std::env::var_os("LLVM_PROFILE_FILE").map(|profile| ("LLVM_PROFILE_FILE", profile)))
+        .args(["lab", "--port", &port.to_string()])
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let response = loop {
+        match http_get(port, "/api/state") {
+            Ok(response) => break response,
+            Err(_) if std::time::Instant::now() < deadline => std::thread::yield_now(),
+            Err(error) => panic!("the lab did not answer: {error}"),
+        }
+    };
+    assert!(response.starts_with("HTTP/1.1 200"));
+    assert!(response.contains(r#""name":"pastel""#));
+
+    assert_eq!(
+        exit_code(
+            &fixture
+                .theme(&["lab", "--port", &port.to_string()])
+                .failure()
+        ),
+        Some(1)
+    );
+    // SIGKILL ends the server, which has no shutdown path, without a profile flush; the profile
+    // of the failing run above covers the command's setup.
+    lab.kill().unwrap();
+    lab.wait().unwrap();
+}

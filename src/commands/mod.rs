@@ -1,4 +1,5 @@
 pub mod import;
+pub mod lab;
 pub mod list;
 pub mod put;
 pub mod render;

@@ -61,6 +61,19 @@ impl Palettes {
         Self::from_raw(self.dir.clone(), raw)
     }
 
+    /// Returns the dotted key of each value that the palette's own file sets, besides `extends`
+    /// and `default`, in file order.
+    pub fn own_keys(&self, name: &str) -> Result<Vec<String>, Error> {
+        self.get(name)?;
+        let mut keys = Vec::new();
+        for (key, value) in &self.raw[name] {
+            if key != EXTENDS && key != DEFAULT {
+                collect_keys(key, value, &mut keys);
+            }
+        }
+        Ok(keys)
+    }
+
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.raw.keys().map(String::as_str)
     }
@@ -170,6 +183,46 @@ fn chain<'a>(raw: &'a BTreeMap<String, Table>, name: &'a str) -> Result<Vec<&'a 
         current = table;
     }
     Ok(chain)
+}
+
+fn collect_keys(prefix: &str, value: &Value, keys: &mut Vec<String>) {
+    match value {
+        Value::Table(table) => {
+            for (key, value) in table {
+                collect_keys(&format!("{prefix}.{key}"), value, keys);
+            }
+        }
+        _ => keys.push(prefix.to_owned()),
+    }
+}
+
+/// Returns `table` with the string at each dotted key of `values` set, creating the tables on
+/// its path. A key whose path passes through a value that is not a table is an error.
+pub fn with_values(table: &Table, values: &BTreeMap<String, String>) -> Result<Table, Error> {
+    let mut table = table.clone();
+    for (key, value) in values {
+        let segments: Vec<&str> = key.split('.').collect();
+        let Some((last, parents)) = segments
+            .split_last()
+            .filter(|_| segments.iter().all(|segment| !segment.is_empty()))
+        else {
+            return Err(Error::InvalidKey { key: key.clone() });
+        };
+        let mut current = &mut table;
+        for segment in parents {
+            let entry = current
+                .entry((*segment).to_owned())
+                .or_insert_with(|| Value::Table(Table::new()));
+            current = entry
+                .as_table_mut()
+                .ok_or_else(|| Error::NotAValue { key: key.clone() })?;
+        }
+        if current.get(*last).is_some_and(Value::is_table) {
+            return Err(Error::NotAValue { key: key.clone() });
+        }
+        current.insert((*last).to_owned(), Value::String(value.clone()));
+    }
+    Ok(table)
 }
 
 /// Merges tables key by key, recursively; any other value of `overlay` replaces the base's.
@@ -299,6 +352,56 @@ mod tests {
             palettes.with("a", toml("default = 'yes'")),
             Err(Error::InvalidDefault { .. })
         ));
+    }
+
+    #[test]
+    fn own_keys_lists_the_values_of_the_palette_file_only() {
+        let palettes = palettes(&[
+            ("base", "x = 1\n[colors]\na = '1'"),
+            (
+                "leaf",
+                "extends = 'base'\ndefault = true\ntop = 2\n[colors]\nb = '2'\n[deep.er]\nc = 3",
+            ),
+        ])
+        .unwrap();
+        assert_eq!(
+            palettes.own_keys("leaf").unwrap(),
+            ["top", "colors.b", "deep.er.c"]
+        );
+        assert!(matches!(
+            palettes.own_keys("nope"),
+            Err(Error::UnknownPalette { .. })
+        ));
+    }
+
+    #[test]
+    fn with_values_sets_strings_at_dotted_keys() {
+        let values = |pairs: &[(&str, &str)]| {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let table = toml("[colors]\na = '1'\nb = '2'");
+        let expected = toml("top = 't'\n[colors]\na = 'x'\nb = '2'\n[new.deep]\nc = 'y'");
+        assert_eq!(
+            with_values(
+                &table,
+                &values(&[("colors.a", "x"), ("new.deep.c", "y"), ("top", "t")])
+            )
+            .unwrap(),
+            expected
+        );
+        for key in ["colors", "colors.a.b", "", "a..b"] {
+            let result = with_values(&table, &values(&[(key, "v")]));
+            assert!(
+                matches!(
+                    result,
+                    Err(Error::NotAValue { .. } | Error::InvalidKey { .. })
+                ),
+                "{key:?}"
+            );
+        }
     }
 
     #[test]

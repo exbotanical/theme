@@ -16,6 +16,7 @@ pub struct Config {
     pub targets: Vec<Target>,
     pub hooks: Hooks,
     pub import_template: Option<PathBuf>,
+    pub lab_preview: Option<PathBuf>,
     pub follow_symlinks: bool,
 }
 
@@ -71,6 +72,7 @@ struct RawConfig {
     #[serde(default)]
     hooks: RawHooks,
     import: Option<RawImport>,
+    lab: Option<RawLab>,
     #[serde(default)]
     follow_symlinks: bool,
 }
@@ -105,6 +107,13 @@ enum RawCommand {
 #[serde(deny_unknown_fields)]
 struct RawImport {
     template: String,
+}
+
+/// The lab's preview: an HTML template rendered with the palette being edited.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLab {
+    preview: String,
 }
 
 impl Config {
@@ -152,6 +161,7 @@ fn resolve(raw: RawConfig, base: &Path, dirs: &Dirs) -> Result<Config, Error> {
             after_set: resolve_commands(raw.hooks.after_set, &expand)?,
         },
         import_template: raw.import.map(|import| expand(&import.template)),
+        lab_preview: raw.lab.map(|lab| expand(&lab.preview)),
         follow_symlinks: raw.follow_symlinks,
     })
 }
@@ -236,6 +246,7 @@ mod tests {
                 targets: Vec::new(),
                 hooks: Hooks::default(),
                 import_template: None,
+                lab_preview: None,
                 follow_symlinks: false,
             }
         );
@@ -250,6 +261,8 @@ mod tests {
             follow_symlinks = true
             [import]
             template = "/abs/import.j2"
+            [lab]
+            preview = "lab.html"
             [[targets]]
             template = "t/a.j2"
             output = "~/out/a"
@@ -262,6 +275,7 @@ mod tests {
         assert_eq!(config.palettes, PathBuf::from("/cfg/p"));
         assert_eq!(config.selection, PathBuf::from("/home/u/s"));
         assert_eq!(config.import_template, Some("/abs/import.j2".into()));
+        assert_eq!(config.lab_preview, Some("/cfg/lab.html".into()));
         assert!(config.follow_symlinks);
         assert_eq!(
             config.targets,

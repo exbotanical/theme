@@ -134,4 +134,16 @@ pub enum Error {
 
     #[error("writing to standard output")]
     Stdout(#[source] io::Error),
+
+    #[error("the configuration sets no lab preview template")]
+    NoLabPreview,
+
+    #[error("serving the lab on {address}")]
+    Serve {
+        address: std::net::SocketAddr,
+        source: io::Error,
+    },
+
+    #[error("a lab request failed: {0}")]
+    Worker(String),
 }
