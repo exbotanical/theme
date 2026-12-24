@@ -1,0 +1,19 @@
+[package]
+name = "theme"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+glob = "0.3.4"
+minijinja = { version = "3.1.0", features = ["preserve_order", "serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+tempfile = "3.27.0"
+thiserror = "2.0.24"
+toml = { version = "1.2.3", features = ["preserve_order"] }
+toml_edit = "0.25.22"
+yaml_serde = "0.10.7"
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
