@@ -6,14 +6,16 @@ selected palette into the files that programs read, and hooks run after each ren
 
 ## Install
 
-Prerequisites: Rust 1.99 or later. Developing the lab also needs Node.js 26 (`lab/.nvmrc`).
+Each [release](https://github.com/exbotanical/theme/releases) has a static x86_64 Linux binary,
+`theme-<tag>-x86_64-unknown-linux-musl.tar.gz`, with its SHA-256 checksum. To build from source,
+build the lab first, because the binary embeds its bundle; this needs Rust 1.99 or later and
+Node.js at the version in `lab/.nvmrc`:
 
 ```bash
-cargo install --locked --git https://github.com/exbotanical/theme
+npm --prefix lab ci
+npm --prefix lab run build
+cargo install --locked --path .
 ```
-
-Each [release](https://github.com/exbotanical/theme/releases) also has a static x86_64 Linux
-binary, `theme-<tag>-x86_64-unknown-linux-musl.tar.gz`, with its SHA-256 checksum.
 
 ## Usage
 
@@ -146,11 +148,12 @@ and the page resolves its assets and API calls below it.
 scripts/check.bash
 ```
 
-The script also type-checks the lab's TypeScript in `lab/`, runs its unit tests, and fails when
-`lab/dist/lab.js`, which the binary embeds, differs from a build of `lab/src`. Rebuild the
-bundle with `npm --prefix lab run build`. The browser tests run the debug binary:
+The script also type-checks the lab's TypeScript in `lab/`, runs its unit tests, and builds its
+bundle into `lab/dist/lab.js`, which the binary embeds and the repository does not track, so
+build the lab before `cargo build` or `cargo test`. The browser tests run the debug binary:
 
 ```bash
+npm --prefix lab run build
 cargo build
 npx --prefix lab playwright install chromium
 npm --prefix lab run e2e

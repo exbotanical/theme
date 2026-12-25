@@ -22,6 +22,16 @@ jobs:
           version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
           test "$GITHUB_REF_NAME" = "v$version"
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: lab/.nvmrc
+
+      # The binary embeds the lab's bundle, which the lab's build writes to lab/dist.
+      - name: Build the lab
+        run: |
+          npm --prefix lab ci
+          npm --prefix lab run build
+
       # The musl target links a static binary, which runs on any x86_64 Linux whatever its glibc.
       - name: Build
         run: |

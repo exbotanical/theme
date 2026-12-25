@@ -46,13 +46,16 @@ jobs:
       - name: Install the toolchain
         run: rustup show active-toolchain || rustup toolchain install
 
-      - name: Build
-        run: cargo build --locked
-
       - name: Install the lab's packages and browser
         run: |
           npm --prefix lab ci
           npx --prefix lab playwright install --with-deps chromium
+
+      # The binary embeds the lab's bundle, which the lab's build writes to lab/dist.
+      - name: Build
+        run: |
+          npm --prefix lab run build
+          cargo build --locked
 
       - name: Lab e2e
         run: npm --prefix lab run e2e

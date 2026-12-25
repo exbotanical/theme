@@ -6,16 +6,10 @@ set -euo pipefail
 
 readonly COVERAGE_FLOOR=90
 
-die() {
-  printf '%s\n' "$@" >&2
-  exit 1
-}
-
-# The binary embeds lab/dist/lab.js, so the committed bundle must be the build of the sources.
+# The binary embeds lab/dist/lab.js, which the build writes, so the lab builds before cargo runs.
 check_lab() {
   npm --prefix lab ci --silent
   npm --prefix lab run --silent build > /dev/null
-  git diff --quiet -- lab/dist || die 'lab/dist differs from a build of lab/src; commit the output of npm --prefix lab run build'
   npm --prefix lab test --silent
 }
 
